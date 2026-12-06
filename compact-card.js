@@ -29,13 +29,26 @@ class CompactCard extends HTMLElement {
     if (!config.card) {
       const err = document.createElement('div');
       err.textContent = 'compact-card: no card config';
-      this.shadowRoot.appendChild(err);
+      this.shadowRoot.append(err);
       return;
     }
-    const helpers = window.loadCardHelpers();
-    this._card = helpers.createCardElement(config.card);
-    if (this._hass) this._card.hass = this._hass;
-    this.render();
+    // loadCardHelpers() returns a Promise in current HA versions
+    const p = typeof window.loadCardHelpers === 'function'
+      ? window.loadCardHelpers()
+      : null;
+    Promise.resolve(p)
+      .then((helpers) => {
+        this._helpers = helpers;
+        this._card = helpers.createCardElement(config.card);
+        if (this._hass) this._card.hass = this._hass;
+        this.render();
+        this._injectDeep();
+      })
+      .catch((e) => {
+        const err = document.createElement('div');
+        err.textContent = 'compact-card: ' + String(e).slice(0, 120);
+        this.shadowRoot.append(err);
+      });
   }
 
   set hass(hass) {
